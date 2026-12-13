@@ -159,6 +159,14 @@ async def handle_webhook(
     device = data[ATTR_DEVICE]
     _LOGGER.debug("Received Colota update for device %s", device)
 
+    # Colota can send queued fixes out of order, and an older one would move every entity back.
+    timestamp = data.get(ATTR_TIMESTAMP)
+    latest = _latest_timestamp(hass, webhook_id, device)
+    if timestamp is not None and latest is not None and timestamp < latest:
+        _LOGGER.debug("Skipping Colota update for device %s: older than the last fix", device)
+        # Anything but 200 makes Colota send the point again
+        return web.Response(text=f"Skipping older location for {device}", status=HTTPStatus.OK)
+
     async_dispatcher_send(
         hass,
         TRACKER_UPDATE,
@@ -170,6 +178,16 @@ async def handle_webhook(
     )
 
     return web.Response(text=f"Setting location for {device}", status=HTTPStatus.OK)
+
+
+def _latest_timestamp(hass: HomeAssistant, webhook_id: str, device: str) -> int | None:
+    """Return the fix time the device's tracker holds, restored across restarts."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.data[CONF_WEBHOOK_ID] != webhook_id:
+            continue
+        if (tracker := entry.runtime_data["tracker"].get(device)) is not None:
+            return tracker.extra_state_attributes.get(ATTR_TIMESTAMP)
+    return None
 
 
 async def async_setup_entry(
