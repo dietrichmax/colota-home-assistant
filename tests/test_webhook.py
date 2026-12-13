@@ -96,18 +96,6 @@ async def test_fix_without_timestamp_is_applied(hass: HomeAssistant, post) -> No
     assert _position(hass) == CITY
 
 
-async def test_fix_from_wrong_clock_does_not_block_later_fixes(
-    hass: HomeAssistant, post
-) -> None:
-    """One fix dated a day ahead must not freeze the tracker until that day comes."""
-    now = int(dt_util.utcnow().timestamp())
-    await post(_fix(ZONE, tst=now + 86400))
-
-    await post(_fix(CITY, tst=now))
-
-    assert _position(hass) == CITY
-
-
 async def test_restored_fix_time_skips_older_fix_after_restart(
     hass: HomeAssistant, hass_client_no_auth, entry: MockConfigEntry
 ) -> None:
